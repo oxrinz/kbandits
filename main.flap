@@ -1,0 +1,91 @@
+#lang flap
+
+(import flap/std std)
+(import flaplot lot)
+
+; rewards
+(def rewards (std/array '(2 4 8 19 12 3 9 15 26 1)))
+
+(def last-seed (std/lcg 0))
+(def (step leverid)
+  (set last-seed (std/lcg last-seed))
+  (def u1 (/ last-seed (^ 2 64)))
+
+  (set last-seed (std/lcg last-seed))
+  (def u2 (/ last-seed (^ 2 64)))
+
+  (+ (rewards leverid) (std/box-muller u1 u2)))
+
+; agent
+(def epsilon 0.5)
+(def Q (std/array '(1 1 1 1 1 1 1 1 1 1)))
+(def Qn (std/array '(1 1 1 1 1 1 1 1 1 1)))
+
+(def (max array)
+  (def highest-id 0)
+  (def highest 0)
+  (for ([elem (array '_list)])
+    (when (> (array elem) highest)
+      (set highest (array elem))
+      (set highest-id elem)))
+  highest-id)
+
+; lot setup
+(lot/init)
+(def x (cell))
+(set x 0 0)
+(set x 1 1)
+(def y (cell))
+(set y 0 3)
+(set y 1 2)
+(lot/plot x y)
+
+; main loop
+(def prev-rng 0)
+(def iter 0)
+(def (loop)
+  (lot/update)
+  
+  (def lcg (std/lcg prev-rng))
+  (set prev-rng lcg)
+  (def roll (/ lcg (^ 2 64)))
+  (def step-reward 0)
+
+  (def n (if (< roll epsilon)
+             (floor (* (/ (std/lcg prev-rng) (^ 2 64)) 10))
+             (max Q)))
+
+  (set step-reward (step n))
+  (set Q n (+ (Q n) (* (- step-reward (Q n)) (/ 1 (Qn n)))))
+  (set Qn n (+ (Qn n) 1))
+
+  (set x iter iter)
+  (set y iter step-reward)
+  
+  (set iter (+ iter 1))
+
+  (set epsilon (* epsilon 0.99))
+  
+  (when (< iter 2000)
+    (loop)))
+
+(loop)
+
+(@print "Q")
+(@print (Q 0))
+(@print (Q 1))
+(@print (Q 2))
+(@print (Q 3))
+(@print (Q 4))
+(@print (Q 5))
+(@print (Q 6))
+(@print (Q 7))
+(@print (Q 8))
+(@print (Q 9))
+
+; infinite loop to show lot
+(def (update)
+  (lot/update)
+  (update))
+
+(update)
